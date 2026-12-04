@@ -429,11 +429,11 @@ export default function Config() {
             <div className="form-group">
               <label>{t('config.verbosityLevel')}</label>
               <select
-                value={config.verbosity_level}
+                value={(config.verbosity_level || 'INFO').replace(/^WARNING$/, 'WARN')}
                 onChange={(e) => setConfig({ ...config, verbosity_level: e.target.value })}
               >
                 <option value="ERROR">ERROR</option>
-                <option value="WARNING">WARNING</option>
+                <option value="WARN">WARN</option>
                 <option value="INFO">INFO</option>
                 <option value="DEBUG">DEBUG</option>
                 <option value="TRACE">TRACE</option>
