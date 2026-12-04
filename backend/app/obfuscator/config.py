@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import logging
 from typing import Dict, Optional
 
-from ..config.constants import WG_OBFUSCATOR_CONFIG_FILE, DEFAULT_CLIENT_OBFUSCATOR_PORT
+from ..config.constants import WG_OBFUSCATOR_CONFIG_FILE, DEFAULT_CLIENT_OBFUSCATOR_PORT, normalize_verbosity
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class ObfuscatorConfigGenerator:
             obfuscation_key: Obfuscation key
             masking_type: Masking type (NONE, STUN, etc.)
             masking_forced: Whether masking type is forced for all clients
-            verbosity_level: Verbosity level (ERROR, WARNING, INFO, DEBUG, TRACE)
+            verbosity_level: Verbosity level (ERROR, WARN, INFO, DEBUG, TRACE)
             allow_clean: Whether to accept non-obfuscated WireGuard clients
             
         Returns:
@@ -68,7 +68,7 @@ class ObfuscatorConfigGenerator:
         else:
             lines.append("masking = AUTO")
         
-        lines.append(f"verbose = {verbosity_level}")
+        lines.append(f"verbose = {normalize_verbosity(verbosity_level)}")
         lines.append("")
         
         config_content = "\n".join(lines)
@@ -117,7 +117,7 @@ class ObfuscatorConfigGenerator:
                 masking = masking_type
             lines.append(f"masking = {masking}")
         
-        lines.append(f"verbose = {client.get('verbosity_level', verbosity_level)}")
+        lines.append(f"verbose = {normalize_verbosity(client.get('verbosity_level') or verbosity_level)}")
         lines.append("")
         
         config_content = "\n".join(lines)
