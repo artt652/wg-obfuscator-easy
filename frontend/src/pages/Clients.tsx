@@ -1097,14 +1097,14 @@ export default function Clients() {
               <div className="form-group">
                 <label>{t('clients.verbosityLevel')}</label>
                 <select
-                  value={editingClientSettings.verbosity_level || 'INFO'}
+                  value={(editingClientSettings.verbosity_level || 'INFO').replace(/^WARNING$/, 'WARN')}
                   onChange={(e) => {
                     setClientSettingsSuccess('');
                     setEditingClientSettings({ ...editingClientSettings, verbosity_level: e.target.value });
                   }}
                 >
                   <option value="ERROR">ERROR</option>
-                  <option value="WARNING">WARNING</option>
+                  <option value="WARN">WARN</option>
                   <option value="INFO">INFO</option>
                   <option value="DEBUG">DEBUG</option>
                   <option value="TRACE">TRACE</option>
