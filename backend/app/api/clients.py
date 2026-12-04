@@ -21,6 +21,7 @@ from flask import Blueprint, request, jsonify, current_app
 import logging
 
 from ..config.constants import (
+    normalize_verbosity,
     MASKING_TYPES, VERBOSITY_LEVELS,
     CLIENT_NAME_MAX_LENGTH, CLIENT_NAME_FORBIDDEN_CHARS
 )
@@ -426,7 +427,7 @@ def update_client(username):
         
         # Update verbosity_level
         if "verbosity_level" in data:
-            verbosity_level = data["verbosity_level"]
+            verbosity_level = normalize_verbosity(data["verbosity_level"])
             if verbosity_level not in VERBOSITY_LEVELS:
                 return jsonify({"error": f"verbosity_level must be one of: {', '.join(VERBOSITY_LEVELS)}"}), 400
             client["verbosity_level"] = verbosity_level
