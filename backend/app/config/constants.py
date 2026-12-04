@@ -46,8 +46,19 @@ CLIENT_NAME_FORBIDDEN_CHARS = '[]#"\\/'
 AUTH_ENABLED = os.getenv("AUTH_ENABLED", "true").lower() == "true"
 
 # Verbosity levels
-VERBOSITY_LEVELS = ["ERROR", "WARNING", "INFO", "DEBUG", "TRACE"]
+# wg-obfuscator accepts only ERROR, WARN, INFO, DEBUG, TRACE (see its config.c)
+VERBOSITY_LEVELS = ["ERROR", "WARN", "INFO", "DEBUG", "TRACE"]
 DEFAULT_VERBOSITY_LEVEL = "INFO"
+# Legacy spellings that may still be stored in the database or sent by old API clients
+VERBOSITY_ALIASES = {"WARNING": "WARN", "WARNINGS": "WARN", "ERRORS": "ERROR"}
+
+
+def normalize_verbosity(level):
+    """Return the wg-obfuscator spelling of a verbosity level (e.g. WARNING -> WARN)."""
+    if not isinstance(level, str):
+        return level
+    value = level.strip().upper()
+    return VERBOSITY_ALIASES.get(value, value)
 
 # Masking types
 MASKING_TYPES = ["NONE", "STUN"]  # and AUTO
