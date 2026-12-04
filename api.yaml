@@ -449,7 +449,7 @@ paths:
                   description: WireGuard preshared key (null to disable)
                 verbosity_level:
                   type: string
-                  enum: [ERROR, WARNING, INFO, DEBUG, TRACE]
+                  enum: [ERROR, WARN, INFO, DEBUG, TRACE]
                   description: Obfuscator log verbosity level for this client
                 keep_server_in_allowed_ips:
                   type: boolean
@@ -677,7 +677,7 @@ paths:
                   description: Force masking type for all clients
                 verbosity_level:
                   type: string
-                  enum: [ERROR, WARNING, INFO, DEBUG, TRACE]
+                  enum: [ERROR, WARN, INFO, DEBUG, TRACE]
                   description: Obfuscator log verbosity level
                 listen_port:
                   type: integer
@@ -1095,7 +1095,7 @@ components:
         verbosity_level:
           type: string
           nullable: true
-          enum: [ERROR, WARNING, INFO, DEBUG, TRACE]
+          enum: [ERROR, WARN, INFO, DEBUG, TRACE]
           description: Obfuscator log verbosity level for this client
         enabled:
           type: boolean
@@ -1171,7 +1171,7 @@ components:
           description: Whether masking type is forced for all clients
         verbosity_level:
           type: string
-          enum: [ERROR, WARNING, INFO, DEBUG, TRACE]
+          enum: [ERROR, WARN, INFO, DEBUG, TRACE]
           description: Obfuscator log verbosity level
 
     ServerStatus:
