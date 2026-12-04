@@ -36,7 +36,7 @@ The installation script will:
 3. Detect your server's external IP address
 4. Generate random configuration values (admin password, web prefix, ports)
 5. Pull and run the Docker container
-6. Offer HTTPS via Let's Encrypt: an IP certificate by default, or your own domain if it already points to the server
+6. Offer HTTPS via Let's Encrypt: an IP certificate by default, or your own domain if it already points to the server. Alternatively, use Caddy's local CA to issue auto-renewed certificates for all external IPs of the server (IPv4 and IPv6) without Let's Encrypt
 7. Install and configure Caddy (outside the container) for HTTPS with automatic SSL certificates
 8. Display access information and credentials
 
@@ -413,6 +413,7 @@ Note: The frontend needs to connect to a running backend container. Configure th
 - Certificates are obtained automatically via Let's Encrypt (IP by default, or a domain that already points to the server)
 - Check Caddy logs: `journalctl -u caddy`
 - For a domain certificate, verify DNS resolution for your domain
+- With the local CA option, browsers will not trust the certificate until you import Caddy's root CA on the client: `/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`. Back up `/var/lib/caddy` — losing it creates a new CA that must be imported again. If server IPs change, re-run the installation script and choose the local CA option again
 - If using manual installation, set up your own reverse proxy with SSL certificates
 
 ## Contributing
