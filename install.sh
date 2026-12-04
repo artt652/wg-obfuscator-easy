@@ -140,6 +140,9 @@ declare -A MSG_EN=(
     [SSL_CHOICE_IP]="IP address — no domain needed (simplest option)"
     [SSL_CHOICE_DOMAIN]="Domain name — must already point to this server"
     [SSL_CHOICE_SKIP]="Skip HTTPS"
+    [SSL_CHOICE_SELFSIGNED]="Caddy local CA: certificates for all external IPs, auto-renewed (no Let's Encrypt)"
+    [SSL_SELFSIGNED_NOTE]="Caddy local CA will issue certificates for: %s"
+    [SSL_LOCAL_CA_ROOT]="Import this root CA on clients to trust the web panel: %s"
     [SSL_CHOICE_PROMPT]="Choose an option [1]: "
     [SSL_IP_NOTE]="Issuing a Let's Encrypt certificate for IP %s (renewed automatically)."
     [ENTER_DOMAIN]="Enter your domain name: "
@@ -171,6 +174,7 @@ declare -A MSG_EN=(
     [HTTPS_ENABLED]="  HTTPS enabled: %s"
     [HTTP_URL]="HTTP URL: %s (not recommended - use HTTPS)"
     [HTTPS_URL]="HTTPS URL: %s (using Let's Encrypt certificate)"
+    [HTTPS_URL_LOCAL_CA]="HTTPS URL: %s (using Caddy local CA certificate)"
     [HTTP_URL_SIMPLE]="HTTP URL: %s"
     [RESET_PASSWORD_PROMPT]="Do you want to reset current password? (y/N): "
     [RESETTING_ADMIN_CREDENTIALS]="Resetting administrator credentials..."
@@ -297,6 +301,9 @@ declare -A MSG_RU=(
     [SSL_CHOICE_IP]="IP-адрес — домен не нужен (простейший путь)"
     [SSL_CHOICE_DOMAIN]="Доменное имя — должно уже указывать на этот сервер"
     [SSL_CHOICE_SKIP]="Пропустить HTTPS"
+    [SSL_CHOICE_SELFSIGNED]="Локальный CA Caddy: сертификаты на все внешние IP с автоперевыпуском (без Let's Encrypt)"
+    [SSL_SELFSIGNED_NOTE]="Локальный CA Caddy выпустит сертификаты для: %s"
+    [SSL_LOCAL_CA_ROOT]="Импортируйте этот корневой CA на клиентах, чтобы им доверять: %s"
     [SSL_CHOICE_PROMPT]="Выберите вариант [1]: "
     [SSL_IP_NOTE]="Выпуск сертификата Let's Encrypt для IP %s (продлевается автоматически)."
     [ENTER_DOMAIN]="Введите ваше доменное имя: "
@@ -328,6 +335,7 @@ declare -A MSG_RU=(
     [HTTPS_ENABLED]="  HTTPS включён: %s"
     [HTTP_URL]="HTTP URL: %s (не рекомендуется - используйте HTTPS)"
     [HTTPS_URL]="HTTPS URL: %s (используется сертификат Let's Encrypt)"
+    [HTTPS_URL_LOCAL_CA]="HTTPS URL: %s (используется сертификат локального CA Caddy)"
     [HTTP_URL_SIMPLE]="HTTP URL: %s"
     [RESET_PASSWORD_PROMPT]="Хотите сбросить текущий пароль? (y/N): "
     [RESETTING_ADMIN_CREDENTIALS]="Выполняется сброс учётных данных администратора..."
@@ -885,6 +893,30 @@ resolve_domain_ipv4() {
     return 1
 }
 
+CADDY_LOCAL_CA_ROOT="/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt"
+
+# All global (non-loopback, non-link-local) IPv4/IPv6 addresses of the host,
+# plus the detected public IP (needed behind 1:1 NAT, where it is not on any interface)
+get_all_external_ips() {
+    {
+        [ -n "${EXTERNAL_IP:-}" ] && echo "$EXTERNAL_IP"
+        if command_exists ip; then
+            ip -o -4 addr show scope global | awk '{split($4, a, "/"); print a[1]}'
+            ip -o -6 addr show scope global | awk '{split($4, a, "/"); print a[1]}'
+        fi
+    } | awk 'NF && !seen[$0]++'
+}
+
+# Caddy site label: "https://1.2.3.4, https://[2001:db8::1]"
+build_ip_site_label() {
+    local label="" ip
+    for ip in "$@"; do
+        [[ "$ip" == *:* ]] && ip="[$ip]"
+        label="${label:+$label, }https://$ip"
+    done
+    echo "$label"
+}
+
 # Function to install Caddy
 install_caddy() {
     if command_exists caddy; then
@@ -1031,6 +1063,8 @@ EOF
         }
     }
 EOF
+    elif [ "$mode" = "https" ] && [ "$ssl_mode" = "selfsigned" ]; then
+        echo "    tls internal"
     elif [ "$mode" = "https" ] && is_valid_acme_email "$acme_email"; then
         echo "    tls $acme_email"
     fi
@@ -1233,7 +1267,16 @@ configure_caddy() {
     fi
 
     if [ "$mode" = "https" ]; then
-        if [ "$ssl_mode" = "ip" ]; then
+        if [ "$ssl_mode" = "selfsigned" ]; then
+            local -a ss_ips
+            mapfile -t ss_ips < <(get_all_external_ips)
+            if [ ${#ss_ips[@]} -eq 0 ]; then
+                print_error "$(msg DOMAIN_REQUIRED)"
+                return 1
+            fi
+            print_info "$(msg SSL_SELFSIGNED_NOTE "${ss_ips[*]}")"
+            site_label=$(build_ip_site_label "${ss_ips[@]}")
+        elif [ "$ssl_mode" = "ip" ]; then
             print_info "$(msg CADDY_IP_SETUP)"
         else
             print_info "$(msg CADDY_DOMAIN_SETUP)"
@@ -1366,6 +1409,7 @@ prompt_ssl_setup() {
     echo "  1) $(msg SSL_CHOICE_IP)"
     echo "  2) $(msg SSL_CHOICE_DOMAIN)"
     echo "  3) $(msg SSL_CHOICE_SKIP)"
+    echo "  4) $(msg SSL_CHOICE_SELFSIGNED)"
     echo ""
 
     while true; do
@@ -1396,6 +1440,11 @@ prompt_ssl_setup() {
                 DOMAIN="$domain"
                 return
             done
+        elif [[ "$choice" == "4" ]]; then
+            ENABLE_HTTPS=true
+            SSL_MODE="selfsigned"
+            DOMAIN="$EXTERNAL_IP"
+            return
         elif [[ "$choice" == "3" ]]; then
             ENABLE_HTTPS=false
             SSL_MODE=""
@@ -1866,7 +1915,12 @@ main() {
 
     if [ "$ENABLE_HTTPS" = true ]; then
         print_info "$(msg HTTP_URL "http://$DOMAIN$WEB_PREFIX")"
-        print_info "$(msg HTTPS_URL "https://$DOMAIN$WEB_PREFIX")"
+        if [ "$SSL_MODE" = "selfsigned" ]; then
+            print_info "$(msg HTTPS_URL_LOCAL_CA "https://$DOMAIN$WEB_PREFIX")"
+            print_info "$(msg SSL_LOCAL_CA_ROOT "$CADDY_LOCAL_CA_ROOT")"
+        else
+            print_info "$(msg HTTPS_URL "https://$DOMAIN$WEB_PREFIX")"
+        fi
     else
         if [ "$HTTP_PORT" = 80 ]; then
             print_info "$(msg HTTP_URL_SIMPLE "http://$EXTERNAL_IP$WEB_PREFIX")"
