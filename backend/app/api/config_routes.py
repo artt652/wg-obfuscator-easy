@@ -21,6 +21,7 @@ from flask import Blueprint, request, jsonify, current_app
 import logging
 
 from ..config.constants import (
+    normalize_verbosity,
     DEFAULT_VERBOSITY_LEVEL, DEFAULT_MASKING_TYPE,
     VERBOSITY_LEVELS, MASKING_TYPES
 )
@@ -56,7 +57,7 @@ def _config_response(config, external_ip, external_port):
         "obfuscation_key": config.get("obfuscation_key", ""),
         "masking_type": config.get("masking_type", DEFAULT_MASKING_TYPE),
         "masking_forced": config.get("masking_forced", False),
-        "verbosity_level": config.get("verbosity_level", DEFAULT_VERBOSITY_LEVEL)
+        "verbosity_level": normalize_verbosity(config.get("verbosity_level", DEFAULT_VERBOSITY_LEVEL))
     }
 
 
@@ -151,7 +152,7 @@ def update_config():
         
         # Validate and update obfuscator verbosity
         if "verbosity_level" in data:
-            verbosity = data["verbosity_level"]
+            verbosity = normalize_verbosity(data["verbosity_level"])
             if verbosity not in VERBOSITY_LEVELS:
                 return jsonify({"error": f"verbosity_level must be one of: {', '.join(VERBOSITY_LEVELS)}"}), 400
             config_manager.set("verbosity_level", verbosity, save=False)
